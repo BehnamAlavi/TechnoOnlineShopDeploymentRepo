@@ -146,7 +146,7 @@ services:
   rabbit-mq:
     image: rabbitmq:4-management
     container_name: rabbitmq
-    environmment:
+    environment:
       RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER}
       RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD}
     volumes:
