@@ -57,6 +57,7 @@ services:
     environment:
       SERVICE_NAME: controlpanel-efmigrator-api
       ConnectionStrings__ControlPanelDatabase: Host=postgres;Port=5432;Database=technoshopdb;Username=postgres;Password=${POSTGRES_PASSWORD}
+
     volumes:
      - ./migrationfiles/ControlPanel.sql:/app/migrations/ControlPanel.sql:ro
     depends_on:
@@ -74,6 +75,8 @@ services:
       ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Production}
       ConnectionStrings__Redis: redis:6379
       ConnectionStrings__DefaultConnection: Host=postgres;Port=5432;Database=technoshopdb;Username=postgres;Password=${POSTGRES_PASSWORD}
+      ConnectionStrings__RabbitMq: host=rabbit-mq;username=${RABBITMQ_USER};password=${RABBITMQ_PASSWORD}
+
     volumes:
       - ./data/categories:/var/www/categories:rw
       - ./data/products:/var/www/products:rw
@@ -139,11 +142,23 @@ services:
       test: ["CMD", "redis-cli", "ping"]
     networks:
       - techno-network
+  
+  rabbit-mq:
+    image: rabbitmq:4-management
+    container_name: rabbitmq
+    environmment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD}
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+    networks:
+      - techno-network
 
 volumes:
   postgres_data:
   redis_data:
   next_image_cache:
+  rabbitmq_data:
 
 networks:
   techno-network:
