@@ -1,0 +1,69 @@
+
+name: Mirror Infrastructure Images to GHCR
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 3 * * 1"
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  mirror:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Install Skopeo
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y skopeo
+
+      - name: Mirror images
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GHCR_USER: ${{ github.actor }}
+          OWNER: ${{ github.repository_owner }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          OWNER=$(echo "$OWNER" | tr '[:upper:]' '[:lower:]')
+
+          mirror() {
+            local SOURCE="$1"
+            local DEST="$2"
+
+            echo "Mirroring $SOURCE -> $DEST"
+
+            skopeo copy --all --retry-times 3 \
+              --dest-creds "$GHCR_USER:$GHCR_TOKEN" \
+              "docker://$SOURCE" \
+              "docker://ghcr.io/$OWNER/$DEST"
+
+            echo "Successfully mirrored $DEST"
+          }
+
+          # PostgreSQL
+          mirror docker.io/library/postgres:18 postgres:18
+
+          # Redis
+          mirror docker.io/library/redis:7 redis:7
+
+          # RabbitMQ - Latest
+          mirror docker.io/library/rabbitmq:latest rabbitmq:latest
+
+          # .NET SDK
+          mirror mcr.microsoft.com/dotnet/sdk:10.0 dotnet-sdk:10.0
+          mirror mcr.microsoft.com/dotnet/sdk:11.0 dotnet-sdk:11.0
+
+          # ASP.NET Core Runtime
+          mirror mcr.microsoft.com/dotnet/aspnet:10.0 dotnet-aspnet:10.0
+          mirror mcr.microsoft.com/dotnet/aspnet:11.0 dotnet-aspnet:11.0
+
+          # Microsoft SQL Server
+          mirror mcr.microsoft.com/mssql/server:2022-latest mssql-server:2022-latest
+          mirror mcr.microsoft.com/mssql/server:2025-latest mssql-server:2025-latest
+
+          echo "All images mirrored successfully!"
