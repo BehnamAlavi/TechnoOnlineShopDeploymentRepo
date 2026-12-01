@@ -144,7 +144,7 @@ services:
       - techno-network
   
   rabbit-mq:
-    image: rabbitmq:4-management
+    image: ghcr.io/${REGISTRY_OWNER}/rabbitmq:latest
     container_name: rabbitmq
     environment:
       RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER}
