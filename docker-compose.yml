@@ -144,11 +144,14 @@ services:
       - techno-network
   
   rabbit-mq:
-    image: ghcr.io/${REGISTRY_OWNER}/rabbitmq:latest
+    image: ghcr.io/${REGISTRY_OWNER}/rabbitmq:4.4.1-management
     container_name: rabbitmq
     environment:
       RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER}
       RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD}
+    porst:
+      - 15672:15672
+      - 5672:5672
     volumes:
       - rabbitmq_data:/var/lib/rabbitmq
     networks:
