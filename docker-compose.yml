@@ -69,6 +69,7 @@ services:
 
   controlpanel-api-service:
     image: ghcr.io/${REGISTRY_OWNER}/technoshoponlinedeploy/controlpanel-api:${CONTROLPANEL_API_VERSION:-1.0.0}
+    #command: ["--install-nservicebus"]
     environment:
       SERVICE_NAME: controlpanel-api
       ASPNETCORE_URLS: http://+:5000
@@ -149,7 +150,7 @@ services:
     environment:
       RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER}
       RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD}
-    porst:
+    ports:
       - 15672:15672
       - 5672:5672
     volumes:
