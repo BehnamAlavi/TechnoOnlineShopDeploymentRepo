@@ -32,6 +32,7 @@ services:
       ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Production}
       ConnectionStrings__Redis: redis:6379
       ConnectionStrings__DefaultConnection: Host=postgres;Port=5432;Database=technoshopdb;Username=postgres;Password=${POSTGRES_PASSWORD}
+      ConnectionStrings__Elastics: http://elasticsearch:9200
     volumes:
       - ./data/categories:/var/www/categories:ro
       - ./data/products:/var/www/products:ro
@@ -43,6 +44,8 @@ services:
           condition: service_healthy
       controlpanel-efmigrator:
           condition: service_completed_successfully
+      elasticsearch:
+          condition: service_healthy
     restart: unless-stopped
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://localhost:5000/health || exit 1"]
@@ -157,12 +160,32 @@ services:
       - rabbitmq_data:/var/lib/rabbitmq
     networks:
       - techno-network
+  elasticsearch:
+   image: ghcr.io/${REGISTRY_OWNER}/elasticsearch:8.17.3
+   container_name: elasticsearch
+   environment:
+    discovery.type: single-node
+    xpack.security.enabled: "false"
+    ES_JAVA_OPTS: "-Xms512m -Xmx512m"
+   volumes:
+     - elasticsearch_data:/usr/share/elasticsearch/data
+   ports:
+     - "9200:9200"
+   restart: unless-stopped
+   healthcheck:
+    test: ["CMD-SHELL", "curl -fsS http://localhost:9200/_cluster/health || exit 1"]
+    interval: 30s
+    timeout: 10s
+    retries: 5
+   networks:
+     - techno-network
 
 volumes:
   postgres_data:
   redis_data:
   next_image_cache:
   rabbitmq_data:
+  elasticsearch_data:
 
 networks:
   techno-network:
