@@ -32,6 +32,7 @@ services:
       ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Production}
       ConnectionStrings__Redis: redis:6379
       ConnectionStrings__DefaultConnection: Host=postgres;Port=5432;Database=technoshopdb;Username=postgres;Password=${POSTGRES_PASSWORD}
+      ConnectionStrings__RabbitMq: "amqp://behi_rabbit:edcRFV123%21%40%23@rabbit-mq:5672"
       ConnectionStrings__Elastics: http://elasticsearch:9200
     volumes:
       - ./data/categories:/var/www/categories:ro
