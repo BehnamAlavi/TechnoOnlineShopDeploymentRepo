@@ -52,7 +52,11 @@ jobs:
           mirror docker.io/library/redis:7 redis:7
 
           # RabbitMQ - Latest
-          mirror docker.io/library/rabbitmq:latest rabbitmq:latest
+          #mirror docker.io/library/rabbitmq-management:latest rabbitmq:latest
+          mirror docker.io/library/rabbitmq:4.4.1-management rabbitmq:4.4.1-management
+
+          # Elastics - Latest
+          mirror docker.io/library/elasticsearch:8.17.3 elasticsearch:8.17.3
 
           # .NET SDK
           mirror mcr.microsoft.com/dotnet/sdk:10.0 dotnet-sdk:10.0
