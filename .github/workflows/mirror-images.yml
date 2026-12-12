@@ -35,7 +35,9 @@ jobs:
             local SOURCE="$1"
             local DEST="$2"
 
-            echo "Mirroring $SOURCE -> $DEST"
+            echo "=========================================="
+            echo "Mirroring $SOURCE -> ghcr.io/$OWNER/$DEST"
+            echo "=========================================="
 
             skopeo copy --all --retry-times 3 \
               --dest-creds "$GHCR_USER:$GHCR_TOKEN" \
@@ -45,18 +47,44 @@ jobs:
             echo "Successfully mirrored $DEST"
           }
 
+          # ==========================================
+          # Docker BuildKit (CRITICAL FOR BUILDX)
+          # ==========================================
+
+          mirror docker.io/moby/buildkit:buildx-stable-1 \
+            moby-buildkit:buildx-stable-1
+
+          # ==========================================
+          # Docker Hub - Database Images
+          # ==========================================
+
           # PostgreSQL
           mirror docker.io/library/postgres:18 postgres:18
 
           # Redis
           mirror docker.io/library/redis:7 redis:7
 
-          # RabbitMQ - Latest
-          #mirror docker.io/library/rabbitmq-management:latest rabbitmq:latest
+          # RabbitMQ
           mirror docker.io/library/rabbitmq:4.4.1-management rabbitmq:4.4.1-management
 
-          # Elastics - Latest
+          # Elasticsearch
           mirror docker.io/library/elasticsearch:8.17.3 elasticsearch:8.17.3
+
+          # ==========================================
+          # Docker Hub - Common Base Images
+          # Keep these if used by your Dockerfiles.
+          # ==========================================
+
+          # Node.js
+          mirror docker.io/library/node:22-alpine node:22-alpine
+
+          # Alpine Linux
+          mirror docker.io/library/alpine:3.21 alpine:3.21
+
+          # ==========================================
+          # Microsoft Container Registry (MCR)
+          # These are NOT Docker Hub images.
+          # ==========================================
 
           # .NET SDK
           mirror mcr.microsoft.com/dotnet/sdk:10.0 dotnet-sdk:10.0
@@ -70,4 +98,8 @@ jobs:
           mirror mcr.microsoft.com/mssql/server:2022-latest mssql-server:2022-latest
           mirror mcr.microsoft.com/mssql/server:2025-latest mssql-server:2025-latest
 
+          echo "=========================================="
           echo "All images mirrored successfully!"
+          echo "Registry: ghcr.io/$OWNER"
+          echo "=========================================="
+
