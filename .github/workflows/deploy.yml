@@ -1,268 +1,108 @@
-name: Build, Push to GHCR, and Deploy to VPS
+
+name: Mirror Infrastructure Images to GHCR
 
 on:
-  push:
-    tags:
-      - 'v*'
   workflow_dispatch:
-    inputs:
-      techno_version:
-        description: "Techno-API version"
-        required: true
-        default: "1.0.0"
+  schedule:
+    - cron: "0 3 * * 1"
 
-      controlpanel_efmigrator_version:
-        description: "Ef migrator ControlPanel API version"
-        required: true
-        default: "1.0.0.10"
-
-      controlpanel_version:
-        description: "ControlPanel API version"
-        required: true
-        default: "1.0.0"
-
-      frontend_version:
-        description: "Frontend version"
-        required: true
-        default: "1.0.0"
-env:
-  REGISTRY: ghcr.io
-  TECHNO_API_VERSION: ${{ github.event.inputs.techno_version }}
-  CONTROLPANEL_EFMIGRATOR_VERSION: ${{ github.event.inputs.controlpanel_efmigrator_version }}
-  CONTROLPANEL_API_VERSION: ${{ github.event.inputs.controlpanel_version }}
-  FRONTEND_VERSION: ${{ github.event.inputs.frontend_version }}
-  VPS_APP_PATH: /opt/techno-shop
-
+permissions:
+  contents: read
+  packages: write
 
 jobs:
-  build-and-push:
+  mirror:
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      packages: write
+
     steps:
-      - name: Checkout deployment repo
-        uses: actions/checkout@v4.2.0
-
-      - name: Log in to GitHub Container Registry
-        uses: docker/login-action@v3.3.0
-        with:
-          registry: ${{ env.REGISTRY }}
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3.7.0
-
-      - name: Configure Git credentials
+      - name: Install Skopeo
         run: |
-          git config --global user.name "github-actions[bot]"
-          git config --global user.email "github-actions[bot]@users.noreply.github.com"
-          echo "https://github-actions[bot]:${{ secrets.DEPLOYMENT_PAT }}@github.com" > ~/.git-credentials
-          git config --global credential.helper store
+          sudo apt-get update
+          sudo apt-get install -y skopeo
 
-      - name: Checkout Backend Repository
-        uses: actions/checkout@v4.2.0
-        with:
-         repository: BehnamAlavi/TechnoOnlineShop
-         ref: ${{ env.TECHNO_API_VERSION != '' && format('v{0}', env.TECHNO_API_VERSION) || 'main' }}
-         path: backend-repo
-         fetch-depth: 0
-         token: ${{ secrets.DEPLOYMENT_PAT }}
-
-      - name: Checkout ControlPanel EFMigrator Repository
-        uses: actions/checkout@v4.2.0
-        with:
-          repository: BehnamAlavi/TechnoOnlineShop.ControlPanel.EfMigrator
-          ref: ${{ env.CONTROLPANEL_EFMIGRATOR_VERSION != '' && format('v{0}', env.CONTROLPANEL_EFMIGRATOR_VERSION) || 'main' }}
-          path: controlpanel-efmigrator-repo
-          fetch-depth: 0
-          token: ${{ secrets.DEPLOYMENT_PAT }}
-
-      - name: Checkout ControlPanel Repository
-        uses: actions/checkout@v4.2.0
-        with:
-          repository: BehnamAlavi/ControlPanel.TechnoOnlineShop
-          ref: ${{ env.CONTROLPANEL_API_VERSION != '' && format('v{0}', env.CONTROLPANEL_API_VERSION) || 'main' }}
-          path: controlpanel-repo
-          fetch-depth: 0
-          token: ${{ secrets.DEPLOYMENT_PAT }}
-         
-      - name: Checkout Frontend Repository
-        uses: actions/checkout@v4.2.0
-        with:
-         repository: BehnamAlavi/TechnoOnlineShop
-         ref: ${{ env.FRONTEND_VERSION != '' && format('v{0}', env.FRONTEND_VERSION) || 'main' }}
-         path: frontend-repo
-         fetch-depth: 0
-         token: ${{ secrets.DEPLOYMENT_PAT }}
-
-      - name: Debug Frontend Files
-        run: |
-          ls -la ./frontend-repo    
-      - name: Get repository owner (lowercase)
-        id: repo-owner
-        run: |
-          REPO_OWNER=$(echo "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')
-          echo "owner=$REPO_OWNER" >> $GITHUB_OUTPUT
-
-      - name: Validate backend structure
-        run: |
-          echo "Checking backend structure..."
-          ls -la ./backend-repo/backend/
-          ls -la ./backend-repo/backend/TechnoOnlineShop.Api/
-          echo "Checking project files..."
-          find ./backend-repo/backend -name "*.csproj" -type f
-          echo "Backend validation complete!"
-
-      - name: Debug file locations
-        run: |
-           echo "Root:"
-           ls -la ./backend-repo/backend
-
-           echo "API folder:"
-           ls -la ./backend-repo/backend/TechnoOnlineShop.Api
-
-      - name: Build and push Techno API
-        uses: docker/build-push-action@v7
-        with:
-          context: ./backend-repo/backend
-          file: ./backend-repo/backend/TechnoOnlineShop.Api/Dockerfile
-          push: true
-          tags: ${{ env.REGISTRY }}/${{ steps.repo-owner.outputs.owner }}/technoshoponlinedeploy/techno-api:${{ env.TECHNO_API_VERSION }}
-          cache-from: type=gha,scope=techno-api
-          cache-to: type=gha,mode=max,scope=techno-api
-          provenance: false
-
-      - name: Build and push ControlPanel Ef Migrator Service
-        uses: docker/build-push-action@v7
-        with:
-          context: ./controlpanel-efmigrator-repo
-          file: ./controlpanel-efmigrator-repo/Dockerfile
-          push: true
-          tags: ${{ env.REGISTRY }}/${{ steps.repo-owner.outputs.owner }}/technoshoponlinedeploy/controlpanel-efmigrator:${{ env.CONTROLPANEL_EFMIGRATOR_VERSION }}
-          cache-from: type=gha,scope=controlpanel-efmigrator
-          cache-to: type=gha,mode=max,scope=controlpanel-efmigrator
-          provenance: false
-
-      - name: Build and push ControlPanel API
-        uses: docker/build-push-action@v7
-        with:
-          context: ./controlpanel-repo
-          file: ./controlpanel-repo/ControlPanel.TechnoOnlineShop.Api/Dockerfile
-          push: true
-          tags: ${{ env.REGISTRY }}/${{ steps.repo-owner.outputs.owner }}/technoshoponlinedeploy/controlpanel-api:${{ env.CONTROLPANEL_API_VERSION }}
-          cache-from: type=gha,scope=controlpanel-api
-          cache-to: type=gha,mode=max,scope=controlpanel-api
-          provenance: false
-
-      - name: Build and push Frontend
-        uses: docker/build-push-action@v7
-        with:
-          context: ./frontend-repo/frontend
-          file: ./frontend-repo/frontend/Dockerfile
-          push: true
-          tags: ${{ env.REGISTRY }}/${{ steps.repo-owner.outputs.owner }}/technoshoponlinedeploy/frontend:${{ env.FRONTEND_VERSION }}
-          cache-from: type=gha,scope=frontend
-          cache-to: type=gha,mode=max,scope=frontend
-          provenance: false
-
-  deploy:
-    needs: build-and-push
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v4.2.0
-
-      - name: Prepare deployment environment payload
-        shell: bash
+      - name: Mirror images
         env:
-         WEBHOOK_URL: ${{ secrets.DEPLOY_WEBHOOK_URL }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GHCR_USER: ${{ github.actor }}
+          OWNER: ${{ github.repository_owner }}
+        shell: bash
         run: |
-         {
-           cat .env
+          set -euo pipefail
 
-           printf '\r\n'
+          OWNER=$(echo "$OWNER" | tr '[:upper:]' '[:lower:]')
 
-           printf 'TECHNO_API_VERSION=%s\r\n' "$TECHNO_API_VERSION"
-           printf 'CONTROLPANEL_EFMIGRATOR_VERSION=%s\r\n' "$CONTROLPANEL_EFMIGRATOR_VERSION"
-           printf 'CONTROLPANEL_API_VERSION=%s\r\n' "$CONTROLPANEL_API_VERSION"
-           printf 'FRONTEND_VERSION=%s\r\n' "$FRONTEND_VERSION"
+          mirror() {
+            local SOURCE="$1"
+            local DEST="$2"
 
-          } > deployment.env
+            echo "=========================================="
+            echo "Mirroring $SOURCE -> ghcr.io/$OWNER/$DEST"
+            echo "=========================================="
 
-           echo "Sending deployment configuration to webhook..."
+            skopeo copy --all --retry-times 3 \
+              --dest-creds "$GHCR_USER:$GHCR_TOKEN" \
+              "docker://$SOURCE" \
+              "docker://ghcr.io/$OWNER/$DEST"
 
-           ENV_CONTENT=$(base64 -w 0 deployment.env)
+            echo "Successfully mirrored $DEST"
+          }
 
-           curl --fail-with-body --silent --show-error \
-               -X POST http://${{ secrets.VPS_HOST }}:9000/hooks/deploy-env \
-               -H "Content-Type: application/json" \
-               -d "{\"env_content\":\"$ENV_CONTENT\"}" \
-               --connect-timeout 10 \
-               --max-time 30
+          # ==========================================
+          # Docker BuildKit (CRITICAL FOR BUILDX)
+          # ==========================================
 
-      - name: Copy docker-compose.yml to VPS
-        run: |
-          echo "Uploading docker-compose.yml to VPS..."
-          COMPOSE_CONTENT=$(sudo cat docker-compose.yml | base64 -w 0)
-          curl -X POST http://${{ secrets.VPS_HOST }}:9000/hooks/deploy-compose \
-            -H "Content-Type: application/json" \
-            -d '{"compose_content":"'$COMPOSE_CONTENT'"}' \
-            --connect-timeout 10 \
-            --max-time 30 \
-            || echo "Could not upload via webhook, manual update may be needed"
+          mirror docker.io/moby/buildkit:buildx-stable-1 \
+            moby-buildkit:buildx-stable-1
 
-      - name: Copy nginx.conf to VPS
-        run: |
-          echo "Uploading nginx.conf to VPS..."
-          NGINX_CONTENT=$(sudo cat nginx.conf | base64 -w 0)
-          curl -X POST http://${{ secrets.VPS_HOST }}:9000/hooks/deploy-nginx \
-            -H "Content-Type: application/json" \
-            -d '{"nginx_content":"'$NGINX_CONTENT'"}' \
-            --connect-timeout 10 \
-            --max-time 30 \
-            || echo "Could not upload via webhook, manual update may be needed"
+          # ==========================================
+          # Docker Hub - Database Images
+          # ==========================================
 
-      - name: Copy nginx-frontend.conf to VPS
-        run: |
-          echo "Uploading nginx-frontend.conf to VPS..."
-          NGINX_FE_CONTENT=$(sudo cat nginx-frontend.conf | base64 -w 0)
-          curl -X POST http://${{ secrets.VPS_HOST }}:9000/hooks/deploy-nginx-frontend \
-            -H "Content-Type: application/json" \
-            -d '{"nginx_fe_content":"'$NGINX_FE_CONTENT'"}' \
-            --connect-timeout 10 \
-            --max-time 30 \
-            || echo "Could not upload via webhook, manual update may be needed"
+          # PostgreSQL
+          mirror docker.io/library/postgres:18 postgres:18
 
-      - name: Trigger VPS deployment via HTTP webhook
-        run: |
-          echo "Triggering deployment on VPS via HTTP webhook..."
-          curl -X POST http://${{ secrets.VPS_HOST }}:9000/hooks/deploy-techno \
-            -H "Content-Type: application/json" \
-            -d '{"event": "image_update", "timestamp": "'$(date -u +%Y-%m-%dT%H:%M:%SZ)'"}' \
-            -w "\nHTTP Status: %{http_code}\n" \
-            --connect-timeout 10 \
-            --max-time 30 \
-            || echo "Webhook call completed"
-          echo "Deployment webhook sent successfully"
+          # Redis
+          mirror docker.io/library/redis:7 redis:7
 
-      - name: Wait for deployment completion
-        run: |
-          echo "Waiting for VPS to pull and deploy images..."
-          sleep 15
-          echo "Deployment should be in progress on VPS"
+          # RabbitMQ
+          mirror docker.io/library/rabbitmq:4.4.1-management rabbitmq:4.4.1-management
 
-      - name: Notify deployment status
-        run: |
+          # Elasticsearch
+          mirror docker.io/library/elasticsearch:8.17.3 elasticsearch:8.17.3
+
+          # ==========================================
+          # Docker Hub - Common Base Images
+          # Keep these if used by your Dockerfiles.
+          # ==========================================
+
+          # Node.js
+          mirror docker.io/library/node:22-alpine node:22-alpine
+
+          # Alpine Linux
+          mirror docker.io/library/alpine:3.21 alpine:3.21
+
+          # ==========================================
+          # Microsoft Container Registry (MCR)
+          # These are NOT Docker Hub images.
+          # ==========================================
+
+          # .Net runtime 10
+          mirror mcr.microsoft.com/dotnet/runtime:10.0 dotnet-runtime:10.0
+
+          # .NET SDK
+          mirror mcr.microsoft.com/dotnet/sdk:10.0 dotnet-sdk:10.0
+          mirror mcr.microsoft.com/dotnet/sdk:11.0 dotnet-sdk:11.0
+
+          # ASP.NET Core Runtime
+          mirror mcr.microsoft.com/dotnet/aspnet:10.0 dotnet-aspnet:10.0
+          mirror mcr.microsoft.com/dotnet/aspnet:11.0 dotnet-aspnet:11.0
+
+          # Microsoft SQL Server
+          mirror mcr.microsoft.com/mssql/server:2022-latest mssql-server:2022-latest
+          mirror mcr.microsoft.com/mssql/server:2025-latest mssql-server:2025-latest
+
           echo "=========================================="
-          echo "Deployment triggered successfully!"
+          echo "All images mirrored successfully!"
+          echo "Registry: ghcr.io/$OWNER"
           echo "=========================================="
-          echo "Deployment method: HTTP webhook (pull-style)"
-          echo "VPS is now pulling latest images from GHCR"
-          echo ""
-          echo "Access Points:"
-          echo "  Frontend: http://${{ secrets.VPS_HOST }}:3000"
-          echo "  Techno API: http://${{ secrets.VPS_HOST }}:5001"
-          echo "  ControlPanel API: http://${{ secrets.VPS_HOST }}:5002"
-          echo "  Nginx Proxy: http://${{ secrets.VPS_HOST }}:1211"
+
