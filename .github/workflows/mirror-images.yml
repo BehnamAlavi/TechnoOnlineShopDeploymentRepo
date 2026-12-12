@@ -86,6 +86,9 @@ jobs:
           # These are NOT Docker Hub images.
           # ==========================================
 
+          # .Net runtime 10
+          mirror mcr.microsoft.com/dotnet/runtime:10.0 dotnet-runtime:10.0
+
           # .NET SDK
           mirror mcr.microsoft.com/dotnet/sdk:10.0 dotnet-sdk:10.0
           mirror mcr.microsoft.com/dotnet/sdk:11.0 dotnet-sdk:11.0
