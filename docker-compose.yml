@@ -38,6 +38,7 @@ services:
       - ./data/categories:/var/www/categories:ro
       - ./data/products:/var/www/products:ro
       - ./data/productalbum:/var/www/productalbum:ro
+      - ./mappings:/app/mappings/:ro
     depends_on:
       postgres:
          condition: service_healthy 
