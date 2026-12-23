@@ -114,6 +114,9 @@ services:
       NODE_ENV: production
       PORT: 3000
       HOSTNAME: 0.0.0.0
+    depends_on:
+      next-cache-init:
+        condition: service_completed_successfully
     healthcheck:
       test: ["CMD-SHELL", "nc -z localhost 80 || exit 1"]
       interval: 30s
@@ -121,6 +124,20 @@ services:
       retries: 3
     networks:
       - techno-network
+
+  next-cache-init:
+    image: ghcr.io/${REGISTRY_OWNER}/technoshoponlinedeploy/frontend:${FRONTEND_VERSION:-1.0.0}
+    user: root
+    command:
+      - sh
+      - -c
+      - |
+        mkdir -p /cache
+        chown -R 1001:1001 /cache
+        chmod -R u+rwX /cache
+    volumes:
+      - next_image_cache:/cache
+    restart: "no"
 
   postgres:
     image: postgres:18-alpine
